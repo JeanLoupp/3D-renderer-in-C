@@ -1,6 +1,6 @@
 # 3D renderer in C from scratch
 
-This is a 3D renderer written in C without any 3D library. I only used SDL to make a window and handle events. I just have a grid of pixels that I modify.
+This is a 3D renderer written in C without any 3D library. It uses SDL2 to make a window and handle events, and SDL2_image to load textures. Rendering is done by modifying a grid of pixels.
 
 Features implemented:
 - Read an .obj file. It only works with triangle faces (no quads). You can convert from quads to triangles with "models/poly to triangle.py".
@@ -11,15 +11,12 @@ Features implemented:
 - Camera clipping
 
 ## Build and run
-```
-make compile
-```
-Then
-```
-make run
-```
 
-You can change the file in the Makefile.
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+./out/build/x64-release/main.exe
+```
 
 ## Model used
 gba peach circuit by amogusstrikesback2 https://skfb.ly/oJQYQ

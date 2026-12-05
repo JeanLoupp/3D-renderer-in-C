@@ -2,9 +2,10 @@
 
 #define SQUARE(x) ((x) * (x))
 
-int WIDTH;
-int HEIGHT;
-float focal;
+int WIDTH = 1200;
+int HEIGHT = 800;
+float focal = 1000;
+float distance = 25;
 int totalPoints = 0;
 int totalNorms = 0;
 int totalTextures = 0;
@@ -18,21 +19,33 @@ SDL_PixelFormat *pixelFormat;
 const float Ka = 1;
 const float Kd = 1;
 const float Ks = 1;
+const char* ProjectRoot = PROJECT_ROOT;
 
 int main(int argc, char *argv[])
 {
-    if (argc < 6){
+    if (argc != 1 && argc != 6)
         perror("Donner comme arguments: FILEPATH WIDTH HEIGHT FOCAL DISTANCE");
-        return 1;
+
+    char* filepath;
+
+    if (argc == 6){
+        /* Lecture des entrées */
+
+        char *filepath = argv[1];
+        WIDTH = atoi(argv[2]);
+        HEIGHT = atoi(argv[3]);
+        focal = atof(argv[4]);
+        distance = atof(argv[5]);
+
+        if (WIDTH <= 0 || HEIGHT <= 0 || WIDTH > INT_MAX / HEIGHT ||
+            (size_t)WIDTH * HEIGHT > SIZE_MAX / sizeof(float)){
+            fprintf(stderr, "Invalid window dimensions\n");
+            return 1;
+        }
     }
-
-    /* Lecture des entrées */
-
-    char *filepath = argv[1];
-    WIDTH = atoi(argv[2]);
-    HEIGHT = atoi(argv[3]);
-    focal = atoi(argv[4]);
-    float distance = atoi(argv[5]);
+    else {
+        filepath = "models/circuit_mario/circuit_tri.obj";
+    }
 
     /* Initialisations */
     SDL_Window *window = NULL;
@@ -43,7 +56,11 @@ int main(int argc, char *argv[])
     SDL_Texture *screenTexture = NULL;
     SDL_Surface *screenSurface = NULL;
     Polygon *polygons = NULL;
-    float zbuffer[WIDTH*HEIGHT];
+    float *zbuffer = malloc((size_t)WIDTH * HEIGHT * sizeof(*zbuffer));
+    if (zbuffer == NULL){
+        fprintf(stderr, "Could not allocate the depth buffer\n");
+        return 1;
+    }
     pixelFormat = SDL_AllocFormat(SDL_PIXELFORMAT_RGBA8888);
 
     for (int i=0; i<WIDTH*HEIGHT; i++){
@@ -171,6 +188,7 @@ int main(int argc, char *argv[])
         free(polygons[i].faces);
     }
     free(polygons);
+    free(zbuffer);
     return 0;
 }
 
@@ -320,16 +338,31 @@ void RenderPolygonsTextured(SDL_Renderer *renderer, SDL_Surface *screenSurface, 
 
 void readFile(char *filePath, Point3D **points, SDL_FPoint **textures, VertexN **normals, Polygon **polygons, Camera *camera)
 {
-    FILE *fichier = fopen(filePath, "r");
-    char* repertoire = dirname(strdup(filePath));
-    chdir(repertoire);
-    free(repertoire);
+    char* fullFilePath = malloc(strlen(filePath) + strlen(ProjectRoot) + 1);
+    fullFilePath[0] = '\0';
+    strcat(strcat(fullFilePath, ProjectRoot), filePath);
 
+    FILE *fichier = fopen(fullFilePath, "r");
     if (fichier == NULL)
     {
         perror("Erreur lors de l'ouverture du fichier");
+        free(fullFilePath);
         return;
     }
+    
+    int i = 0;
+    int lastDash = 0;
+    while (fullFilePath[i] != '\0') {
+        if (fullFilePath[i] == '\\' || fullFilePath[i] == '/')
+            lastDash = i;
+        ++i;
+    }
+
+    char* rootDir = malloc(lastDash + 2);
+    fullFilePath[lastDash + 1] = '\0';
+    strcpy(rootDir, fullFilePath);
+
+    free(fullFilePath);
 
     hasNorms = 0;
     hasTextures = 0;
@@ -357,7 +390,7 @@ void readFile(char *filePath, Point3D **points, SDL_FPoint **textures, VertexN *
     {
         if (strncmp(ligne, "mtllib", 6) == 0){
             sscanf(ligne, "mtllib %s", mtlFile);
-            readMTL(mtlFile, polygons);
+            readMTL(mtlFile, rootDir, polygons);
         }
         if (ligne[0] == 'v'){
             if (ligne[1]==' ')
@@ -535,10 +568,22 @@ void readFile(char *filePath, Point3D **points, SDL_FPoint **textures, VertexN *
         camera->z = 0;
     }
     fclose(fichier);
+    free(rootDir);
 }
 
-void readMTL(char file[], Polygon **polygons){
-    FILE *fichier = fopen(file, "r");
+void readMTL(char* file, char* rootDir, Polygon **polygons){
+    char* fullFile = malloc(strlen(rootDir) + strlen(file) + 1);
+    strcpy(fullFile, rootDir);
+    strcat(fullFile, file);
+
+    FILE *fichier = fopen(fullFile, "r");
+    free(fullFile);
+    if (fichier == NULL)
+    {
+        perror("Erreur lors de l'ouverture du fichier MTL");
+        return;
+    }
+
     char ligne[128];
     totalPolys = 0;
 
@@ -553,7 +598,9 @@ void readMTL(char file[], Polygon **polygons){
     fseek(fichier, 0, SEEK_SET);
 
     int polyCount = -1;
-    char texturePath[64];
+    char fullTexturePath[256];
+    strcpy(fullTexturePath, rootDir);
+    char* texturePath = fullTexturePath + strlen(rootDir);
     SDL_Surface *imageSurface;
     float r,g,b;
     char colorType;
@@ -564,8 +611,8 @@ void readMTL(char file[], Polygon **polygons){
             sscanf(ligne, "newmtl %s", (*polygons)[polyCount].name);
         } else if (strncmp(ligne, "map_Kd", 6) == 0){
             sscanf(ligne, "map_Kd %s", texturePath);
-            if ((imageSurface = IMG_Load(texturePath)) == NULL){
-                fprintf(stderr, "Wrong path name in mtl file %s\n", texturePath);
+            if ((imageSurface = IMG_Load(fullTexturePath)) == NULL){
+                fprintf(stderr, "Wrong path name in mtl file %s\n", fullTexturePath);
             }
             (*polygons)[polyCount].surfaceT = SDL_ConvertSurface(imageSurface, SDL_AllocFormat(SDL_PIXELFORMAT_RGBA8888), 0);
         } else if (ligne[0] == 'K'){
@@ -909,24 +956,24 @@ void addCameraAngle(Camera *camera, float Rx, float Ry){
     calculateCameraPos(camera);
 }
 
-float min(float a, float b){
+float minFloat(float a, float b){
     if (a > b)  return b;
     return a;
 }
 
-float max(float a, float b){
+float maxFloat(float a, float b){
     if (a < b)  return b;
     return a;
 }
 
 void updateMin(Vertex *point, float x, float y, float z){
-    point->x = min(point->x, x);
-    point->y = min(point->y, y);
-    point->z = min(point->z, z);
+    point->x = minFloat(point->x, x);
+    point->y = minFloat(point->y, y);
+    point->z = minFloat(point->z, z);
 }
 
 void updateMax(Vertex *point, float x, float y, float z){
-    point->x = max(point->x, x);
-    point->y = max(point->y, y);
-    point->z = max(point->z, z);
+    point->x = maxFloat(point->x, x);
+    point->y = maxFloat(point->y, y);
+    point->z = maxFloat(point->z, z);
 }

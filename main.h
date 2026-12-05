@@ -3,11 +3,11 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
+#include <limits.h>
+#include <stdint.h>
 #include <string.h>
-#include <libgen.h>
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_image.h>
+#include <SDL.h>
+#include <SDL_image.h>
 #include <time.h>
 
 typedef struct Point3D
@@ -86,7 +86,7 @@ void projectPoint(Point3D *point, Camera *camera);
 void createCube(int size, Point3D points[]);
 void RenderPoints3D(SDL_Renderer *renderer, Point3D points[]);
 void readFile(char *filePath, Point3D **points, SDL_FPoint **textures, VertexN **normals, Polygon **polygons, Camera *camera);
-void readMTL(char file[], Polygon **polygons);
+void readMTL(char* file, char* rootDir, Polygon **polygons);
 void calculateDistance(Face faces[], int size);
 void calculateLightD(VertexN norms[], Vertex *light);
 void calculateLightS(VertexN norms[], Vertex *light, Camera *camera);
@@ -101,8 +101,8 @@ void addCameraAngle(Camera *camera, float Rx, float Ry);
 void calculateCameraPos(Camera * camera);
 void updateMin(Vertex *point, float x, float y, float z);
 void updateMax(Vertex *point, float x, float y, float z);
-float min(float a, float b);
-float max(float a, float b);
+float minFloat(float a, float b);
+float maxFloat(float a, float b);
 void drawTriangle(Point3D *triangle[], VertexN *normals[], SDL_FPoint *texture[], Uint32 *screenPixels, SDL_Surface *Tsurface, PhongModel *phongModel, float zbuffer[], Camera *camera);
 void setVisibleFaces(Face faces[], int size, Camera *camera);
 Polygon* searchPoly(Polygon polygons[], char name[]);
