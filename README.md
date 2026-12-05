@@ -15,8 +15,9 @@ Features implemented:
 ```sh
 cmake -S . -B build
 cmake --build build --config Release
-./out/build/x64-release/main.exe
 ```
+
+Find executable in `build` folder
 
 ## Model used
 gba peach circuit by amogusstrikesback2 https://skfb.ly/oJQYQ
